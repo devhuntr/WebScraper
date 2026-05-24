@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Web Scraper</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: { DEFAULT: "#6366f1", light: "#818cf8", dark: "#4f46e5" }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { background: #0f0f1a; }
+    .glass {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      backdrop-filter: blur(12px);
+    }
+    .fade-in { animation: fadeIn 0.4s ease forwards; }
+    @keyframes fadeIn { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+    .spinner {
+      border: 3px solid rgba(255,255,255,0.1);
+      border-top-color: #6366f1;
+      border-radius: 50%;
+      width: 24px; height: 24px;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .link-chip:hover { background: rgba(99,102,241,0.2); }
+  </style>
+</head>
+<body class="min-h-screen text-white font-sans">
+
+  <!-- Header -->
+  <header class="border-b border-white/10 px-6 py-4 flex items-center gap-3">
+    <div class="w-8 h-8 rounded-lg bg-brand flex items-center justify-center">
+      <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9"/>
+      </svg>
+    </div>
+    <span class="font-semibold text-lg tracking-tight">WebScraper</span>
+  </header>
+
+  <main class="max-w-3xl mx-auto px-4 py-14">
+
+    <!-- Hero -->
+    <div class="text-center mb-10">
+      <h1 class="text-4xl font-bold mb-3 bg-gradient-to-r from-brand-light to-purple-300 bg-clip-text text-transparent">
+        Scrape any webpage
+      </h1>
+      <p class="text-white/50 text-base">Extract titles, headings, content, and links instantly.</p>
+    </div>
+
+    <!-- Input -->
+    <div class="glass rounded-2xl p-5 mb-8">
+      <div class="flex gap-3">
+        <input
+          id="urlInput"
+          type="text"
+          placeholder="https://example.com"
+          class="flex-1 bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-white/30 focus:outline-none focus:border-brand focus:bg-white/8 transition text-sm"
+        />
+        <button
+          id="scrapeBtn"
+          onclick="runScrape()"
+          class="px-6 py-3 bg-brand hover:bg-brand-dark rounded-xl font-semibold text-sm transition-all active:scale-95 flex items-center gap-2 whitespace-nowrap"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"/>
+          </svg>
+          Scrape
+        </button>
+      </div>
+    </div>
+
+    <!-- Loading -->
+    <div id="loading" class="hidden flex-col items-center gap-3 py-12 text-white/40 text-sm">
+      <div class="spinner"></div>
+      <span>Fetching page...</span>
+    </div>
+
+    <!-- Error -->
+    <div id="errorBox" class="hidden glass border-red-500/30 rounded-2xl p-5 mb-6 fade-in">
+      <div class="flex items-start gap-3">
+        <svg class="w-5 h-5 text-red-400 mt-0.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+        <p id="errorMsg" class="text-red-300 text-sm"></p>
+      </div>
+    </div>
+
+    <!-- Results -->
+    <div id="results" class="hidden space-y-5 fade-in">
+
+      <!-- Title card -->
+      <div class="glass rounded-2xl p-6">
+        <p class="text-xs text-white/30 uppercase tracking-widest mb-1">Title</p>
+        <h2 id="resTitle" class="text-xl font-bold text-white leading-snug"></h2>
+        <a id="resUrl" href="#" target="_blank" rel="noopener"
+           class="text-brand-light text-xs mt-2 inline-flex items-center gap-1 hover:underline">
+          <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
+          </svg>
+          <span id="resUrlText"></span>
+        </a>
+      </div>
+
+      <!-- Description -->
+      <div id="descCard" class="glass rounded-2xl p-6">
+        <p class="text-xs text-white/30 uppercase tracking-widest mb-2">Description</p>
+        <p id="resDesc" class="text-white/80 text-sm leading-relaxed"></p>
+      </div>
+
+      <!-- Headings + Content row -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+
+        <div id="headingsCard" class="glass rounded-2xl p-6">
+          <p class="text-xs text-white/30 uppercase tracking-widest mb-3">Page Structure</p>
+          <ul id="resHeadings" class="space-y-2 text-sm text-white/80"></ul>
+        </div>
+
+        <div id="contentCard" class="glass rounded-2xl p-6">
+          <p class="text-xs text-white/30 uppercase tracking-widest mb-3">Key Content</p>
+          <div id="resContent" class="space-y-3 text-sm text-white/70 leading-relaxed"></div>
+        </div>
+
+      </div>
+
+      <!-- Links -->
+      <div id="linksCard" class="glass rounded-2xl p-6">
+        <p class="text-xs text-white/30 uppercase tracking-widest mb-3">Links</p>
+        <div id="resLinks" class="flex flex-wrap gap-2"></div>
+      </div>
+
+    </div>
+  </main>
+
+  <script>
+    const urlInput = document.getElementById("urlInput");
+
+    urlInput.addEventListener("keydown", e => {
+      if (e.key === "Enter") runScrape();
+    });
+
+    function setVisible(id, show, flex = false) {
+      const el = document.getElementById(id);
+      el.classList.toggle("hidden", !show);
+      if (flex) el.classList.toggle("flex", show);
+    }
+
+    async function runScrape() {
+      const url = urlInput.value.trim();
+      if (!url) return;
+
+      setVisible("results", false);
+      setVisible("errorBox", false);
+      setVisible("loading", true, true);
+
+      try {
+        const res = await fetch("/scrape", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url })
+        });
+        const data = await res.json();
+
+        setVisible("loading", false);
+
+        if (data.error) {
+          document.getElementById("errorMsg").textContent = data.error;
+          setVisible("errorBox", true);
+          return;
+        }
+
+        render(data);
+        setVisible("results", true);
+
+      } catch (err) {
+        setVisible("loading", false);
+        document.getElementById("errorMsg").textContent = "Network error — could not reach the server.";
+        setVisible("errorBox", true);
+      }
+    }
+
+    function render(data) {
+      document.getElementById("resTitle").textContent = data.title || "Untitled";
+
+      const urlEl = document.getElementById("resUrl");
+      urlEl.href = data.url;
+      document.getElementById("resUrlText").textContent = data.url;
+
+      const descCard = document.getElementById("descCard");
+      if (data.description) {
+        document.getElementById("resDesc").textContent = data.description;
+        descCard.classList.remove("hidden");
+      } else {
+        descCard.classList.add("hidden");
+      }
+
+      const headingsList = document.getElementById("resHeadings");
+      headingsList.innerHTML = "";
+      if (data.headings && data.headings.length) {
+        data.headings.forEach(h => {
+          const li = document.createElement("li");
+          li.className = "flex items-start gap-2";
+          li.innerHTML = `<span class="mt-1.5 w-1.5 h-1.5 rounded-full bg-brand shrink-0"></span><span>${esc(h)}</span>`;
+          headingsList.appendChild(li);
+        });
+        document.getElementById("headingsCard").classList.remove("hidden");
+      } else {
+        document.getElementById("headingsCard").classList.add("hidden");
+      }
+
+      const contentDiv = document.getElementById("resContent");
+      contentDiv.innerHTML = "";
+      if (data.paragraphs && data.paragraphs.length) {
+        data.paragraphs.forEach(p => {
+          const div = document.createElement("p");
+          div.textContent = p;
+          contentDiv.appendChild(div);
+        });
+        document.getElementById("contentCard").classList.remove("hidden");
+      } else {
+        document.getElementById("contentCard").classList.add("hidden");
+      }
+
+      const linksDiv = document.getElementById("resLinks");
+      linksDiv.innerHTML = "";
+      if (data.links && data.links.length) {
+        data.links.forEach(([text, href]) => {
+          const a = document.createElement("a");
+          a.href = href;
+          a.target = "_blank";
+          a.rel = "noopener";
+          a.textContent = text;
+          a.className = "link-chip px-3 py-1.5 rounded-lg text-xs text-brand-light border border-brand/30 transition truncate max-w-xs";
+          linksDiv.appendChild(a);
+        });
+        document.getElementById("linksCard").classList.remove("hidden");
+      } else {
+        document.getElementById("linksCard").classList.add("hidden");
+      }
+    }
+
+    function esc(str) {
+      return str.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    }
+  </script>
+</body>
+</html>
